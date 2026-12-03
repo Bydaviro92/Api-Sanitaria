@@ -1,0 +1,771 @@
+{
+  "info": {
+    "_postman_id": "769a209f-288b-4858-9d6f-21eb34052e0e",
+    "name": "API Servicio Público de Salud",
+    "description": "Colección de verificación local para Laravel. Selecciona el entorno Sanidad API - local y ejecuta todos los elementos en Collection Runner. Usa cuentas y datos ficticios creados por DatabaseSeeder.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.variables.set('expectedStatus', 200);"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const expectedStatus = Number(pm.variables.get('expectedStatus'));",
+          "pm.test(`HTTP ${expectedStatus}`, () => pm.response.to.have.status(expectedStatus));",
+          "const body = pm.response.json();",
+          "pm.test('Envoltorio JSON uniforme', () => {",
+          "  pm.expect(body).to.have.property('success', expectedStatus < 400);",
+          "  pm.expect(body).to.have.property('message').that.is.a('string');",
+          "  if (expectedStatus < 400) pm.expect(body).to.have.property('data');",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Autenticación - login administrador",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@salud.local\",\n  \"password\": \"password\",\n  \"device_name\": \"Postman local\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "Crea el token bearer de administrador para las peticiones siguientes."
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 201);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.environment.set('token', body.data.token);",
+              "pm.test('Token bearer recibido', () => pm.expect(body.data.token).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Autenticación - credenciales incorrectas",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@salud.local\",\n  \"password\": \"incorrecta\",\n  \"device_name\": \"Postman local\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/login",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 401);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Autenticación - usuario actual",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/me"
+      }
+    },
+    {
+      "name": "Pacientes - acceso sin token",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/patients",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 401);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pacientes - listar y localizar dato semilla",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/patients"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const patient = pm.response.json().data.find((item) => item.national_id === '00000000-DEMO');",
+              "pm.test('Paciente semilla disponible', () => pm.expect(patient).to.exist);",
+              "if (patient) pm.environment.set('seed_patient_id', patient.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pacientes - validación de campos obligatorios",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": "{{baseUrl}}/api/v1/patients"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 422);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Errores de validación presentes', () => pm.expect(pm.response.json().errors).to.have.property('first_name'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pacientes - crear",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"national_id\": \"{{$guid}}\",\n  \"first_name\": \"María\",\n  \"last_name\": \"Prueba\",\n  \"date_of_birth\": \"1988-05-12\",\n  \"gender\": \"female\",\n  \"phone\": \"600111222\",\n  \"email\": \"\",\n  \"address\": \"Calle de prueba 1\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/patients"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 201);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('patient_id', pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pacientes - consultar",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/patients/{{patient_id}}"
+      }
+    },
+    {
+      "name": "Pacientes - actualizar",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"600333444\",\n  \"address\": \"Avenida de prueba 2\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/patients/{{patient_id}}"
+      }
+    },
+    {
+      "name": "Pacientes - actualización parcial",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"600333555\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/patients/{{patient_id}}"
+      }
+    },
+    {
+      "name": "Pacientes - crear registro temporal para borrado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"national_id\": \"{{$guid}}\",\n  \"first_name\": \"Temporal\",\n  \"last_name\": \"Borrado\",\n  \"date_of_birth\": \"1992-03-04\",\n  \"gender\": \"unspecified\",\n  \"phone\": \"\",\n  \"email\": \"\",\n  \"address\": \"\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/patients"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 201);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('delete_patient_id', pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pacientes - eliminar",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/v1/patients/{{delete_patient_id}}"
+      }
+    },
+    {
+      "name": "Profesionales - listar y localizar dato semilla",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/professionals"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const professional = pm.response.json().data.find((item) => item.license_number === 'MED-DEMO-001');",
+              "pm.test('Profesional semilla disponible', () => pm.expect(professional).to.exist);",
+              "if (professional) pm.environment.set('seed_professional_id', professional.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profesionales - crear",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"license_number\": \"{{$guid}}\",\n  \"first_name\": \"Carlos\",\n  \"last_name\": \"Prueba\",\n  \"specialty\": \"Pediatría\",\n  \"email\": \"\",\n  \"phone\": \"600444555\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/professionals"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 201);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('professional_id', pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profesionales - consultar",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/professionals/{{professional_id}}"
+      }
+    },
+    {
+      "name": "Profesionales - actualizar",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"specialty\": \"Medicina familiar\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/professionals/{{professional_id}}"
+      }
+    },
+    {
+      "name": "Profesionales - actualización parcial",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"600444666\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/professionals/{{professional_id}}"
+      }
+    },
+    {
+      "name": "Profesionales - eliminar",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/v1/professionals/{{professional_id}}"
+      }
+    },
+    {
+      "name": "Citas - listar",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/appointments"
+      }
+    },
+    {
+      "name": "Citas - crear",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"professional_id\": {{seed_professional_id}},\n  \"scheduled_at\": \"2035-02-20T09:30:00Z\",\n  \"reason\": \"Revisión programada\",\n  \"status\": \"scheduled\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/appointments"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 201);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('appointment_id', pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Citas - consultar",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/appointments/{{appointment_id}}"
+      }
+    },
+    {
+      "name": "Citas - actualizar",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"completed\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/appointments/{{appointment_id}}"
+      }
+    },
+    {
+      "name": "Citas - actualización parcial",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Revisión actualizada por Postman\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/appointments/{{appointment_id}}"
+      }
+    },
+    {
+      "name": "Citas - eliminar",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/v1/appointments/{{appointment_id}}"
+      }
+    },
+    {
+      "name": "Historias clínicas - listar",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/medical-records"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const record = pm.response.json().data.find((item) => item.patient_id === Number(pm.environment.get('seed_patient_id')));",
+              "pm.test('Historia semilla disponible', () => pm.expect(record).to.exist);",
+              "if (record) pm.environment.set('seed_medical_record_id', record.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Historias clínicas - consultar",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/medical-records/{{seed_medical_record_id}}"
+      }
+    },
+    {
+      "name": "Historias clínicas - crear",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patient_id\": {{seed_patient_id}},\n  \"professional_id\": {{seed_professional_id}},\n  \"appointment_id\": null,\n  \"diagnosis\": \"Registro de prueba Postman\",\n  \"treatment\": \"Seguimiento según evolución\",\n  \"notes\": \"Información sintética para pruebas locales\",\n  \"recorded_at\": \"2035-03-01T11:00:00Z\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/medical-records"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 201);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('medical_record_id', pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pacientes - iniciar sesión como paciente",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"paciente@salud.local\",\n  \"password\": \"password\",\n  \"device_name\": \"Postman paciente\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/login",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 201);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('patient_token', pm.response.json().data.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pacientes - consultar perfil propio",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/my/patient",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{patient_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Pacientes - consultar mis citas",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/my/appointments",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{patient_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Pacientes - consultar mis historias clínicas",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/my/medical-records",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{patient_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Pacientes - intentar listar pacientes",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/patients",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{patient_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 403);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pacientes - intentar crear historia clínica",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patient_id\": {{seed_patient_id}},\n  \"professional_id\": {{seed_professional_id}},\n  \"diagnosis\": \"No debe crearse\",\n  \"recorded_at\": \"2035-03-02T11:00:00Z\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/medical-records",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{patient_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 403);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Autenticación - cerrar sesión y revocar token",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/v1/logout"
+      }
+    },
+    {
+      "name": "Autenticación - token revocado",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/me"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 401);"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
